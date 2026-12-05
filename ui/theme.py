@@ -106,6 +106,42 @@ p,li,span,label,button,textarea,input{font-family:inherit}
 .tk-sec .k{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);
   margin-bottom:3px}
 .tk-sec .v{font-size:14.5px;line-height:1.8;white-space:pre-wrap;unicode-bidi:plaintext;text-align:start}
+/* Arabic RTL readability */
+[data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
+    direction: rtl;
+    text-align: right;
+    unicode-bidi: plaintext;
+    font-size: 18px;
+    line-height: 2;
+}
+
+[data-testid="stChatMessage"] p,
+[data-testid="stChatMessage"] li {
+    direction: rtl;
+    text-align: right;
+    font-size: 18px;
+    line-height: 2;
+}
+
+[data-testid="stChatMessage"] ol,
+[data-testid="stChatMessage"] ul {
+    direction: rtl;
+    text-align: right;
+    padding-right: 1.7rem;
+    padding-left: 0;
+}
+
+[data-testid="stChatInput"] textarea {
+    direction: rtl;
+    text-align: right;
+    font-size: 18px;
+}
+
+.ph h1 { font-size: 29px; }
+.ph p { font-size: 16px; }
+.card-title { font-size: 17px; }
+.card-desc { font-size: 15px; line-height: 1.85; }
+.tk-sec .v { font-size: 16px; line-height: 2; }
 @media (max-width:640px){.block-container{padding:1rem}.ph h1{font-size:22px}}
 </style>
 """

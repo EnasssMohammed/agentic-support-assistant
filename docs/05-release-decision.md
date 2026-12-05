@@ -30,8 +30,10 @@ Date: 2026-10-25. Model: `gpt-5-nano-2025-08-07` (OpenAI). Prompt version: 2. Su
 
 ## Not allowed
 
-- Any consequential action: refunds, account changes, credentials. Velo has no tool for them, and the approval record
-  that accompanies each ticket is not yet connected to any action.
+- Any consequential action by the agent: refunds, account changes, credentials. The agent has no tool for them. The only
+  consequential action in the code, a simulated maintenance dispatch (`src/protected_actions.py`), is started by a person
+  from `review_approvals.py` and runs only after a human approved the request; each approval works once. The reviewer's
+  employee ID is typed, not verified.
 - Production traffic, several customers at once, or real customer data.
 - Exposing the Knowledge Management Studio beyond a supervised demo without real authentication.
 - Treating the diagnostic result as real: the tool is simulated.

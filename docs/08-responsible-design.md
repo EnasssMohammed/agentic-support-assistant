@@ -38,10 +38,12 @@ Tiers, from `06-threat-model.md` section 5:
 | CONSEQUENTIAL | none exist | Not applicable today |
 
 **If the human does nothing:** the ticket stays open and the customer has already been told the team will follow up.
-No action is waiting for approval, so inaction cannot cause a consequential action. This holds only while no
-consequential tool exists. The approval record (`src/approval.py`, statuses and reviewer fields) is created beside the
-ticket but is not connected to any action. The first consequential tool (a refund, an account change) must be built
-with an approval gate that expires into a safe refusal, and that gate does not exist yet.
+Nothing runs without a person: the only consequential action (`src/protected_actions.py`, a simulated maintenance
+dispatch) requires an Approved request, consumes it so it cannot be replayed, and records who approved it. A request
+that nobody decides stays Pending and does nothing. What is still missing: approvals do not expire, the reviewer's
+employee ID is typed and not verified, the agent itself never proposes the action (a person starts it from
+`review_approvals.py`), and the Team Inbox has no approve or reject button. Any real refund or account-change tool must
+be built with an approval gate that expires into a safe refusal.
 
 Oversight of the knowledge base: every Studio upload is reviewed, versioned, audited and reversible, and an optional
 `VELO_STUDIO_PIN` protects the page. The PIN is shared and the author name is typed, so this is a demo control, not
