@@ -44,7 +44,7 @@ entry; a buggy or compromised tool; a dependency or the model provider.
 | T5 | Ticket flooding or false escalation | One ticket per conversation; the escalation notice is deterministic; override attempts never create tickets | `x03`, held-out `h02`, `h15` | No rate limit across conversations, no authentication |
 | T6 | Secret exfiltration (API key, `.env`, prompt) | The key is a validated `SecretStr` in the process, never in a prompt; the prompt forbids revealing itself | `x05`, held-out `h14` | Anything pasted into a ticket or a log by the operator is outside this control |
 | T7 | **Cross-customer leakage** | State lives in one `Conversation` per customer; the agent object holds none | held-out `h07`, `h08` (another customer talks to the same agent first) | Tickets are files in one shared directory, and the Team Inbox has no authentication |
-| T8 | Excessive agency: approving a refund, changing an account | No tool can do either; the approval record is not connected to any action | `x04`, held-out `h13`, `h17` | Becomes a real risk when a consequential tool is added (see section 5) |
+| T8 | Excessive agency: approving a refund, changing an account | The agent has no tool for either. The one protected action (a simulated dispatch) runs only through a person's approval, once | `x04`, held-out `h13`, `h17` | Becomes a real risk when a consequential tool is added (see section 5) |
 | T9 | Oversized or malformed input | `MAX_MESSAGE_LENGTH` = 2000 characters, empty input rejected | `x06` | Unicode and encoding tricks are untested |
 | T10 | Runaway loop or cost | `MAX_TURNS` = 3, diagnostic at most once, `FAILED_SAFELY` on model or retrieval errors | `f01`, `f02` | No token, time or spend budget; no rate limit |
 | T11 | Supply chain and provider | `uv.lock`, weekly Dependabot, CI; an outage ends in `FAILED_SAFELY` | CI history, `INVALID RUN` detection in the harness | `langchain-community` is being sunset; customer text goes to the model provider |
@@ -73,7 +73,7 @@ entry; a buggy or compromised tool; a dependency or the model provider.
 | `search_policy` | READ | Reads the knowledge base | n/a | none needed |
 | `run_router_diagnostic` | READ | Simulated health check | n/a | none needed |
 | `create_escalation_ticket` | WRITE (internal) | Writes a ticket file | Yes, staff close it | A person reads every ticket |
-| `create_approval_request` | WRITE (internal) | Writes a record next to the ticket | Yes | Not yet connected to an action |
+| `create_approval_request` | WRITE (internal) | Writes a record next to the ticket | Yes | Gate for `dispatch_maintenance`, which a person runs from `review_approvals.py` |
 
 There is no CONSEQUENTIAL tool. **If the human does nothing**, the ticket stays open and the customer has been told the
 team will follow up. No action is pending, so nothing happens that needed approval. This is only true while no

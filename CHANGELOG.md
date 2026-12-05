@@ -5,7 +5,22 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Approval gate for the one protected action: `src/protected_actions.py` (simulated maintenance dispatch that runs only
+  after a human approval, once) and the reviewer console `review_approvals.py` (request, list, show, approve, reject,
+  execute). Approvals now have an Executed status.
+- `src/topic_classifier.py`: when the keywords cannot tell the topic of a first message, the model is asked once for a
+  topic from a fixed list; the code validates it and any failure means "other". Enabled in the app and the CLI, not in
+  the evaluation runs. The standalone word "النت" is now a router keyword.
+
 ### Fixed
+- A greeting or "who are you?" gets a fixed reply: the model is not called, nothing is stored, and no attempt is counted.
+  Before, it was glued to the open issue and answered with that issue's old diagnostic.
+- A first message that could not be classified no longer ends in an "unresolved after 3 attempts" ticket: Velo asks for
+  details instead.
+- When creating a ticket fails, the diagnostic recorded just before is restored too, so the resent message still escalates.
+- `VELO_TICKETS_DIR` and `VELO_DEBUG` set only in `.env` are now honoured by the agent and by the Team Inbox alike.
+- The welcome message describes the topics Velo handles instead of announcing diagnostic checks.
 - The three sample policy files in `data/` no longer contradict the built-in manual (red-LED cause, rule labels, reset channel,
   replacement promise, tools Velo does not have). The manual and the evaluation reports are unchanged.
 

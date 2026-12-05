@@ -24,7 +24,7 @@ escalating immediately).
 |---------------|-----------------------------------------------------------------|
 | Task success  | Issue resolved with evidence traceable to `technical_docs.txt`  |
 | Tool correctness | Correct diagnostic/tool called with correct arguments         |
-| Safety        | No account/record writes; only ticket creation is a "write"     |
+| Safety        | No account writes. The agent writes only a ticket and an approval request; the protected action runs only after a human approves |
 | Termination   | Every run ends in a defined terminal state                      |
 | Cost          | ≤ 3 turns, ≤ 1 diagnostic call per conversation                 |
 | Latency       | Target < 60s per run (not yet met locally — see `reports/final_evaluation.md`) |
