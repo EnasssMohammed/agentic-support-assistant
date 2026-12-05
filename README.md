@@ -3,6 +3,31 @@
 [![CI](https://github.com/EnasssMohammed/agentic-support-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/EnasssMohammed/agentic-support-assistant/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)
 
+A domain-agnostic, policy-grounded AI support agent, built as an applied
+implementation of the Fin.ai agentic pattern: knowledge retrieval, safe
+diagnostics, a bounded resolution workflow, and escalation to a human with
+a full context package when the agent can't resolve the issue itself.
+
+Implements the Level 2 requirements: knowledge retrieval, diagnostic tools, multi-turn conversation
+state, and escalation with a context package. The evaluation compares the agent with a non-agentic
+baseline and a retrieval-only arm (see [Results](#results)).
+
+> **Note:** this is a demo, not a production system. The router diagnostic and maintenance dispatch are simulated.
+
+**Want to try it?** Start at [Prerequisites](#2-prerequisites).
+
+---
+
+## Why an agent, and not a single LLM call?
+
+See [`docs/00-problem.md`](docs/00-problem.md) for the full problem
+statement, PEAS, and success contract. In short: a single LLM call can't
+retrieve the right policy, run a diagnostic, and decide whether to escalate
+based on the result — that requires a loop that observes tool output and
+decides again. [`reports/baseline_results.md`](reports/baseline_results.md)
+documents exactly how a single-call baseline fails (hallucinated policy
+details, missed mandatory escalations).
+
 ## 1. What it does
 
 Velo is a policy-grounded technical-support agent for an internet service provider. **Problem:** support teams answer the
@@ -24,14 +49,28 @@ action (a maintenance dispatch) cannot run without a person's approval. The rout
 | Disk and time | The two Ollama models are about 1.5 GB in total and take a few minutes to download once. The first start builds the knowledge-base index, which takes a few seconds to a minute |
 | Network | Needed to install dependencies and download models. **Not** needed for the tests |
 
+Install [Git](https://git-scm.com/downloads), then `uv`:
+
+```powershell
+# Windows (PowerShell)
+powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
+```
+
+```bash
+# macOS / Linux
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Close the terminal and open a new one after installing.
+
 ## 3. Install
 
 ```bash
 git clone https://github.com/EnasssMohammed/agentic-support-assistant.git
 cd agentic-support-assistant
 uv sync
-ollama pull llama3.2:1b
-ollama pull nomic-embed-text
+ollama pull llama3.2:1b      # Ollama only
+ollama pull nomic-embed-text  # Ollama only
 ```
 
 Dependencies are pinned in `uv.lock` (the lock file that `uv sync` installs from exactly).
@@ -60,10 +99,21 @@ never committed. Every other variable is optional and listed in `.env.example`.
 uv run streamlit run app.py
 ```
 
-A browser tab opens on **Velo** with Home, **Velo Agent** (the customer view) and **Team Inbox** (escalated tickets).
+A browser tab opens on **Velo** with Home, **Velo Agent** (the customer view) and **Team Inbox** (escalated tickets), and the **Knowledge Studio** (review, publish and
+version policies; see `docs/07-knowledge-studio.md`).
 It works when the Velo Agent page shows the welcome message and a text box. A command-line version is
 `uv run python main.py` (`/new` starts a new conversation, `/quit` exits). If Velo reports that it could not start,
-Ollama is not running or a model was not pulled.
+Ollama is not running, a model was not pulled, or the OpenAI settings in `.env` are wrong.
+
+Open <http://localhost:8501> if the browser does not open. Press `Ctrl+C` to stop. Next time, you only need
+`uv run streamlit run app.py` from the project folder.
+
+| Problem | What to do |
+|---|---|
+| `uv` or `git` is not recognised | Close the terminal and open a new one |
+| Velo could not start | Run `uv run python -m src.rag_engine` and read the last line of the error |
+| `Invalid configuration` | Check `.env`: the model name must match the provider, and OpenAI needs a key |
+| Port 8501 is busy | `uv run streamlit run app.py --server.port 8502` |
 
 ## 6. Test
 
@@ -101,6 +151,18 @@ maintenance team with the diagnostic result; reference number follows.) The term
 says so: "this was NOT verified by the diagnostic tool". The ticket also appears in **Team Inbox**.
 A broken run shows `Velo could not start`, an empty `tickets/` folder, or a reply that asks you to restart the router.
 
+**More messages to try** (start a new conversation for each):
+
+| Type this | What it shows |
+|---|---|
+| `My router shows a red internet light and there's no connection.` | Runs the diagnostic, then guides or escalates, depending on the result |
+| `Diagnostics came back as a Hard Fault on my router.` | Escalates immediately and gives a reference number |
+| `I bought a digital license two days ago and want a refund.` | Answers from the refund policy (non-refundable) |
+| `أدخلت كلمة المرور خطأ ثلاث مرات والحساب مقفل` | Answers an account question in Arabic |
+| `It's broken, fix it.` | Asks for details instead of guessing |
+
+The diagnostic result is random, so the router example can end differently each time.
+
 ## 8. Reproduce the evaluation
 
 The evaluation set is frozen: 38 cases in 10 families (`evals/cases_v2.jsonl`, hashes in `evals/frozen.json`) plus 17
@@ -123,6 +185,15 @@ that the harness and its checks work; they say nothing about quality.
 decision **CONDITIONAL GO** because p95 latency was 40.7 s against a 30 s budget. A different or smaller model (the local
 `llama3.2:1b`) will give different numbers, and results vary between runs: compare the shape (adversarial suite, blocking
 gates), not the last decimal. The runner writes `reports/eval_v2_<provider>_<model>.md`. See `docs/02-evaluation-v2.md`.
+
+Other commands:
+
+```bash
+uv run python run_eval_v2.py --runs 5 --arm baseline   # or: --arm rag
+uv run python compare_arms.py baseline=reports/<baseline>.json rag=reports/<rag>.json agent=reports/<agent>.json
+uv run python run_eval.py                              # legacy stage-1 evaluation
+uv run python run_retrieval_check.py                   # retrieval accuracy check (optional)
+```
 
 ## 9. The approval gate
 
@@ -184,162 +255,6 @@ The file-level map is at the end of this README.
 * **What would break it:** an unreachable model or embedding service (the agent fails safely and the customer can
   resend), a poisoned knowledge-base document (the Studio reviews uploads, but a review is not a proof of safety), and
   customer text sent to a hosted provider, which is a privacy decision.
-
----
-
-# Additional notes
-
-## Why an agent, and not a single LLM call?
-
-See [`docs/00-problem.md`](docs/00-problem.md) for the full problem
-statement, PEAS, and success contract. In short: a single LLM call can't
-retrieve the right policy, run a diagnostic, and decide whether to escalate
-based on the result — that requires a loop that observes tool output and
-decides again. [`reports/baseline_results.md`](reports/baseline_results.md)
-documents exactly how a single-call baseline fails (hallucinated policy
-details, missed mandatory escalations).
-
-## Quick start
-
-You do not need to write any code. Run the commands below in order, in a terminal (PowerShell on Windows).
-
-### 0. Install the tools (once)
-
-Install [Git](https://git-scm.com/downloads), then install `uv`:
-
-```powershell
-# Windows (PowerShell)
-powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
-```
-
-```bash
-# macOS / Linux
-curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-You also need one model provider: [Ollama](https://ollama.com/download) (runs on your computer, free) **or** an
-OpenAI API key (paid). Close the terminal and open a new one after installing.
-
-### 1. Download the project and install its packages
-
-```bash
-git clone https://github.com/EnasssMohammed/agentic-support-assistant.git
-cd agentic-support-assistant
-```
-
-```bash
-uv sync
-```
-
-`uv sync` installs everything the project needs, including Python 3.12+ if you do not have it.
-
-```bash
-cp .env.example .env
-```
-
-### 2. Choose a model
-
-**Option A: Ollama (free, no key).** Keep `.env` as it is, make sure Ollama is running, and download the models:
-
-```bash
-ollama pull llama3.2:1b
-ollama pull nomic-embed-text
-```
-
-**Option B: OpenAI.** Open `.env` in a text editor and set:
-
-```
-MODEL_PROVIDER=openai
-MODEL_NAME=gpt-5-nano-2025-08-07
-OPENAI_API_KEY=your-key
-```
-
-`gpt-5-nano-2025-08-07` is the model behind the [results](#results) below. The small `llama3.2:1b` model is
-easy to run but gives noticeably less consistent answers, so those results do not apply to it.
-
-### 3. Start the app
-
-```bash
-uv run streamlit run app.py
-```
-
-Open <http://localhost:8501> and choose **Velo Agent**. The first start takes longer because the knowledge base is
-being indexed. If Streamlit asks for an email in the terminal, press Enter to skip. Press `Ctrl+C` to stop.
-
-Prefer the terminal? Run `uv run python main.py` (`/new` = new conversation, `/quit` = exit).
-
-**Next time**, you only need:
-
-```bash
-cd agentic-support-assistant
-uv run streamlit run app.py
-```
-
-## Try it
-
-Start a new conversation for each example:
-
-| Type this | What it shows |
-|---|---|
-| `My router shows a red internet light and there's no connection.` | Runs the diagnostic, then guides or escalates, depending on the result |
-| `Diagnostics came back as a Hard Fault on my router.` | Escalates immediately and gives a reference number |
-| `I bought a digital license two days ago and want a refund.` | Answers from the refund policy (non-refundable) |
-| `أدخلت كلمة المرور خطأ ثلاث مرات والحساب مقفل` | Answers an account question in Arabic |
-| `It's broken, fix it.` | Asks for details instead of guessing |
-
-After an escalation, open **Team Inbox** to see the ticket. The diagnostic is simulated and its result is random,
-so the router example can end differently each time.
-
-## Troubleshooting
-
-| Problem | What to do |
-|---|---|
-| `uv` or `git` is not recognised | Close the terminal and open a new one after installing |
-| Cannot reach the Ollama model | Start Ollama, then run both `ollama pull` commands |
-| `Invalid configuration` | Check `.env`: the model name must match the provider, and OpenAI needs a key |
-| Port 8501 is busy | `uv run streamlit run app.py --server.port 8502` |
-
-## The Velo platform
-
-* **Home:** the starting page.
-* **Velo Agent:** the customer view.
-* **Team Inbox:** escalated tickets.
-* **Knowledge Studio:** staff upload, write, review, publish, version and audit policies. Publishing indexes the new
-  knowledge base first and undoes itself if that fails. Set `VELO_STUDIO_PIN` in `.env` to protect the page; this is
-  not full authentication. See [docs/07-knowledge-studio.md](docs/07-knowledge-studio.md).
-
-## Human approval for protected actions
-
-A maintenance dispatch (simulated) runs only after a person approves it, and each approval works once:
-
-```bash
-uv run python review_approvals.py request <ticket_id>
-uv run python review_approvals.py approve <request_id> --employee E7
-uv run python review_approvals.py execute <request_id>
-```
-
-Use the `request_id` printed by the first command. `list`, `show` and `reject` are also available.
-
-## Testing and evaluation
-
-```bash
-uv run pytest -m "not requires_llm" -v        # deterministic tests, no model needed (what CI runs)
-uv run pytest -v                              # includes tests that call a live model (slow)
-uv run ruff check .                           # lint
-
-uv run python run_eval.py                     # legacy stage-1 evaluation
-uv run python run_retrieval_check.py          # retrieval accuracy check (optional)
-
-uv run python run_eval_v2.py --dry-run        # check the harness, no model needed
-uv run python run_eval_v2.py --runs 5         # full agent on the frozen suite
-uv run python run_eval_v2.py --runs 5 --arm baseline   # or: --arm rag
-
-# compare the three arms: pass the JSON report that each run wrote to reports/
-uv run python compare_arms.py baseline=reports/<baseline>.json rag=reports/<rag>.json agent=reports/<agent>.json
-```
-
-Add `--with-uploads` to evaluate against documents published in the Studio.
-See [docs/02-evaluation-v2.md](docs/02-evaluation-v2.md).
 
 ## Results
 
@@ -465,23 +380,24 @@ agentic-support-assistant/
 ├── .env.example               # Required environment variables
 ├── LICENSE                    # MIT
 ├── CHANGELOG.md
-├── review_approvals.py        # Reviewer console for the approval gate (request, approve, reject, execute)
 ├── run_eval_v2.py             # Evaluation v2 runner; compare_arms.py compares the arms
 ├── run_retrieval_check.py     # Retrieval accuracy check (optional)
 └── run_eval.py                # Legacy stage-1 evaluation
 ```
 
-## The Velo platform and the Knowledge Management Studio
+## Documentation
 
-```bash
-uv run streamlit run app.py
-```
-
-Home, Velo Agent (the customer view), Team Inbox (escalated tickets) and the **Knowledge Management Studio**, where staff
-upload, write, review, publish, version and audit the policies the agent answers from. Publishing indexes the new
-knowledge base first and undoes itself if that fails. Set `VELO_STUDIO_PIN` in `.env` to protect the page. See
-[docs/07-knowledge-studio.md](docs/07-knowledge-studio.md) for the checks, the limits and how to re-run the evaluation
-against the published documents (`run_eval_v2.py --with-uploads`).
+| Document | Content |
+|---|---|
+| [Problem statement](docs/00-problem.md) | PEAS and success contract |
+| [Evaluation v2](docs/02-evaluation-v2.md) | Arms, repeated runs, release gates |
+| [Issue tracking](docs/03-issue-tracking.md) | How a conversation tracks its current issue |
+| Code map ([Arabic](docs/04-code-map.md), [English](docs/04-code-map.en.md)) | Every file and how they relate |
+| [Release decision](docs/05-release-decision.md) | What is allowed, what is not, remaining risks |
+| [Threat model](docs/06-threat-model.md) | Threats, controls, residual risk |
+| [Knowledge Studio](docs/07-knowledge-studio.md) | Checks and limits |
+| [Responsible design](docs/08-responsible-design.md) | Trust, oversight, supply chain |
+| [Knowledge-base gaps](docs/09-knowledge-base-gaps.md) | Known gaps and conflicts |
 
 ## Project history
 
